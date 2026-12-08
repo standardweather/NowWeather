@@ -53,7 +53,7 @@ jobs:
     # Keep the chain going after a failed deploy, but not after a cancelled one or off main.
     if: ${{ !cancelled() && needs.deploy.result != 'cancelled' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       actions: write
     env:
@@ -62,11 +62,32 @@ jobs:
     steps:
       - name: Start the next run about 5 minutes after this one began
         run: |
-          started=$(date -d "$(gh api "repos/$GH_REPO/actions/runs/${{ github.run_id }}" --jq .run_started_at)" +%s)
-          wait=$(( started + 300 - $(date +%s) ))
+          # GitHub's API sometimes fails for a moment (an HTTP 500 on Dec 8 2026 stopped the chain for
+          # hours), so each call is retried before the hand-off gives up.
+          retry() {
+            for attempt in 1 2 3 4 5; do
+              if "$@"; then return 0; fi
+              echo "Attempt $attempt failed; retrying in $(( attempt * 15 )) s."
+              sleep $(( attempt * 15 ))
+            done
+            return 1
+          }
+          active_others() {
+            gh run list --workflow pages.yml --json databaseId,status \
+              --jq "[.[] | select(.databaseId != ${{ github.run_id }} and (.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\"))] | length"
+          }
+          started_at=$(retry gh api "repos/$GH_REPO/actions/runs/${{ github.run_id }}" --jq .run_started_at) \
+            || started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          wait=$(( $(date -d "$started_at" +%s) + 300 - $(date +%s) ))
           if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
-          # Another run already queued or running (a push, the schedule, another chain) carries on instead.
-          others=$(gh run list --workflow pages.yml --json databaseId,status \
-            --jq "[.[] | select(.databaseId != ${{ github.run_id }} and (.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\"))] | length")
-          if [ "$others" -gt 0 ]; then echo "Another run is active; not starting one."; exit 0; fi
-          gh workflow run pages.yml --ref main
+          for attempt in 1 2 3 4 5; do
+            # Another run already queued or running (a push, the schedule, another chain, or a dispatch
+            # that went through despite an error) carries on instead.
+            others=$(retry active_others) || others=0
+            if [ "$others" -gt 0 ]; then echo "Another run is active; not starting one."; exit 0; fi
+            if gh workflow run pages.yml --ref main; then exit 0; fi
+            echo "Starting the next run failed (attempt $attempt); retrying in $(( attempt * 15 )) s."
+            sleep $(( attempt * 15 ))
+          done
+          echo "::error::Could not start the next run; the schedule will restart the chain."
+          exit 1

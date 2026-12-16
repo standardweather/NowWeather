@@ -82,6 +82,7 @@ def main():
     with ThreadPoolExecutor(12) as ex:
         blobs = list(ex.map(lambda j: _safe(get, f"https://{j[0]}.s3.amazonaws.com/{j[1]}", errors=errors), jobs))
     results = []
+    read = 0
     for (_, key), data in zip(jobs, blobs):
         if data is None:
             continue
@@ -90,8 +91,17 @@ def main():
         except Exception as e:
             errors.append(f"{key}: {e}")
             continue
+        read += 1
         if r is not None:
             results.append(r)
+
+    # With no GLM file read there is no lightning to show, so write nothing and fail: the page then says
+    # lightning is unavailable, and the GitHub run goes red instead of hiding the problem.
+    if not read:
+        for e in errors[:5]:
+            print(f"error: {e}", file=sys.stderr)
+        print(f"No lightning written: listed {len(jobs)} GLM files, read none.", file=sys.stderr)
+        return 1
 
     cells = {}
     total = 0
@@ -121,6 +131,7 @@ def main():
         "errors": errors,
     }, separators=(",", ":")))
     print(f"wrote {OUT}: {len(jobs)} files, {total} flashes in {len(out)} cells, {len(errors)} errors")
+    return 0
 
 
 def _safe(fn, *args, errors):

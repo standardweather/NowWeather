@@ -340,13 +340,13 @@
     const x = (i) => L0 + (i / (h.length - 1)) * (W - L0 - R0);
     const y = (v) => T0 + (1 - (v - lo) / (hi - lo)) * (H - T0 - B0);
     const yp = (v) => T0 + (1 - v / 100) * (H - T0 - B0);
-    const mono = 'font-family="IBM Plex Mono, monospace" font-size="9.5" fill="rgba(255,255,255,.42)"';
+    const mono = 'font-family="Red Hat Mono, monospace" font-size="9.5" fill="rgba(255,255,255,.42)"';
     let svg = "";
     for (let v = lo; v <= hi; v += (hi - lo) > 30 ? 10 : 5) svg += `<line x1="${L0}" x2="${W - R0}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.07)"/><text x="${L0 - 5}" y="${y(v) + 3}" text-anchor="end" ${mono}>${v}°</text>`;
     [0, 50, 100].forEach((v) => { svg += `<text x="${W - R0 + 4}" y="${yp(v) + 3}" ${mono} fill="#4ad1ff">${v}%</text>`; });
     h.forEach((p, i) => {
       const pop = p.probabilityOfPrecipitation?.value || 0;
-      if (pop) svg += `<rect x="${(x(i) - 2.4).toFixed(1)}" y="${yp(pop).toFixed(1)}" width="4.8" height="${(H - B0 - yp(pop)).toFixed(1)}" fill="rgba(74,209,255,.35)"/>`;
+      if (pop) svg += `<rect x="${(x(i) - 2.4).toFixed(1)}" y="${yp(pop).toFixed(1)}" width="4.8" height="${(H - B0 - yp(pop)).toFixed(1)}" fill="rgba(79,193,198,.35)"/>`;
       const d = new Date(p.startTime);
       if (d.getHours() % 12 === 0) svg += `<text x="${x(i).toFixed(1)}" y="${H - 4}" text-anchor="middle" ${mono}>${d.toLocaleTimeString("en-US", { hour: "numeric" }).replace(":00", "")}</text>`;
     });

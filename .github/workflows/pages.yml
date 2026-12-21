@@ -1,11 +1,12 @@
 name: Deploy to GitHub Pages
 
-# Most of the page reads its data live in the browser. Lightning (NOAA GOES GLM) arrives as netCDF,
+# There is no page any more, only data. Lightning (NOAA GOES GLM) arrives as netCDF,
 # which browsers can't read, so collect_glm.py summarizes it into data/glm.json on every run.
 # GitHub often delays or drops 5-minute schedules for hours, so each run on main also starts the
 # next one about 5 minutes after it began (job "next"). The schedule stays as a backup that
-# restarts the chain if it ever stops. The page shows the lightning's age. A run goes red when no
+# restarts the chain if it ever stops. The home page shows the lightning's age. A run goes red when no
 # lightning is written or when the live site doesn't serve this run's file after the deploy.
+# The home page and status page read data/glm.json.
 on:
   schedule:
     - cron: "*/5 * * * *"
@@ -39,7 +40,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      # If lightning can't be collected, the page still deploys (it says lightning is unavailable), and the
+      # If lightning can't be collected, the site still deploys (the home page says lightning is unavailable), and the
       # last step below then fails the run so the problem shows as a red run instead of a green one.
       - id: collect
         name: Collect lightning
